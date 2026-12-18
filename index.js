@@ -19,6 +19,15 @@ require("dotenv").config();
 
 const app = express();
 
+const requiredEnv = ["DB_URL", "SESSION_SECRET"];
+const missingEnv = requiredEnv.filter((name) => !process.env[name]);
+
+if (missingEnv.length > 0) {
+  throw new Error(
+    `Missing required environment variables: ${missingEnv.join(", ")}`
+  );
+}
+
 // =================================================================
 //                         DATABASE CONNECTION
 // =================================================================
@@ -53,6 +62,8 @@ const sessionConfig = {
   store: store,
   cookie: {
     httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
     expires: new Date(Date.now() + 1000 * 60 * 60 * 24 * 7),
     maxAge: 1000 * 60 * 60 * 24 * 7,
   },
@@ -88,10 +99,18 @@ passport.use(
       callbackURL: process.env.GOOGLE_CALLBACK_URL,
     },
     async (accessToken, refreshToken, profile, done) => {
+      const email = profile.emails && profile.emails[0]
+        ? profile.emails[0].value
+        : null;
+
+      if (!email) {
+        return done(new Error("Google account did not provide an email address"));
+      }
+
       const newUserInfo = {
         googleId: profile.id,
         displayName: profile.displayName,
-        username: profile.emails[0].value, // Use email as the username
+        username: email, // Use email as the username
       };
 
       try {
@@ -283,7 +302,7 @@ app.get("/dashboard", ensureAuth, async (req, res) => {
   }
 });
 
-app.post("/signup", async (req, res) => {
+app.post("/signup", async (req, res, next) => {
   try {
     const { username, password } = req.body;
     const user = new User({ username });
@@ -461,8 +480,21 @@ app.post("/reset-data", ensureAuth, async (req, res) => {
   }
 });
 
+app.get("/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    database:
+      mongoose.connection.readyState === 1 ? "connected" : "unavailable",
+  });
+});
+
 // =================================================================
 //                            SERVER START
 // =================================================================
 const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => console.log(`Server running on ${PORT}`));
+
+if (require.main === module) {
+  app.listen(PORT, () => console.log(`Server running on ${PORT}`));
+}
+
+module.exports = app;
