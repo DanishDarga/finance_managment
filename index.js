@@ -18,6 +18,7 @@ const MongoStore = require("connect-mongo").default;
 require("dotenv").config();
 
 const app = express();
+app.set("trust proxy", 1);
 
 const requiredEnv = ["DB_URL", "SESSION_SECRET"];
 const missingEnv = requiredEnv.filter((name) => !process.env[name]);
