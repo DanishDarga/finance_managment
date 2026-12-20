@@ -13,7 +13,7 @@ const User = require("./models/user");
 const ejsMate = require("ejs-mate");
 const mongoose = require("mongoose");
 const Transaction = require("./models/Transaction");
-const MongoStore = require("connect-mongo");
+const MongoStore = require("connect-mongo").default;
 
 require("dotenv").config();
 
